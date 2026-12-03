@@ -6,11 +6,11 @@ use std::path::PathBuf;
 
 use anyhow::Context;
 use clap::{Args, Parser, Subcommand};
+use rs_ioc_vault::IocVault;
 use rs_ioc_vault::{
     DecayModel, ExportFormat, IocType, OrderBy, SearchQuery, Tlp, UpdateOptions, ValueMatcher,
     defang, defang_auto, defang_json,
 };
-use rs_ioc_vault::IocVault;
 use std::str::FromStr;
 
 #[derive(Parser)]
@@ -252,10 +252,9 @@ fn parse_since(s: &str) -> anyhow::Result<UpdateOptions> {
         let n: i64 = days.parse().context("invalid day count in --since")?;
         return Ok(UpdateOptions::since_days(n));
     }
-    let date = NaiveDate::parse_from_str(s, "%Y-%m-%d")
-        .context("--since must be `Nd` or `YYYY-MM-DD`")?;
-    let dt = Utc
-        .from_utc_datetime(&date.and_hms_opt(0, 0, 0).unwrap());
+    let date =
+        NaiveDate::parse_from_str(s, "%Y-%m-%d").context("--since must be `Nd` or `YYYY-MM-DD`")?;
+    let dt = Utc.from_utc_datetime(&date.and_hms_opt(0, 0, 0).unwrap());
     Ok(UpdateOptions { since: Some(dt) })
 }
 
@@ -317,7 +316,10 @@ fn build_search_query(args: &FilterArgs) -> anyhow::Result<SearchQuery> {
 /// Serialize `val` to JSON, recursively defanging every embedded string when
 /// `defang_enabled` is set so that machine-readable output is never clickable.
 /// With `--no-defang` the value is serialized verbatim for downstream tooling.
-fn to_json<T: serde::Serialize>(val: &T, defang_enabled: bool) -> anyhow::Result<serde_json::Value> {
+fn to_json<T: serde::Serialize>(
+    val: &T,
+    defang_enabled: bool,
+) -> anyhow::Result<serde_json::Value> {
     let mut v = serde_json::to_value(val)?;
     if defang_enabled {
         defang_json(&mut v);
@@ -376,11 +378,7 @@ async fn main() -> anyhow::Result<()> {
                 for s in sources {
                     println!(
                         "{:<14} {:<6} enabled={} conf={:<3} {}",
-                        s.name,
-                        s.feed_type,
-                        s.enabled,
-                        s.confidence_default,
-                        s.url
+                        s.name, s.feed_type, s.enabled, s.confidence_default, s.url
                     );
                 }
             }
@@ -412,7 +410,10 @@ async fn main() -> anyhow::Result<()> {
             };
             if args.all || args.source.is_none() {
                 let report = vault.update_all(&opts).await?;
-                println!("{:<14} {:>7} {:>8} {:>8}", "source", "added", "updated", "skipped");
+                println!(
+                    "{:<14} {:>7} {:>8} {:>8}",
+                    "source", "added", "updated", "skipped"
+                );
                 for r in report.per_source {
                     println!(
                         "{:<14} {:>7} {:>8} {:>8}",
@@ -433,7 +434,11 @@ async fn main() -> anyhow::Result<()> {
                 (None, OutputFormat::Json) => println!("null"),
                 (None, OutputFormat::Jsonl) => {}
                 (None, OutputFormat::Table) => {
-                    let shown = if defang_enabled { defang_auto(&value) } else { value.clone() };
+                    let shown = if defang_enabled {
+                        defang_auto(&value)
+                    } else {
+                        value.clone()
+                    };
                     println!("not found: {shown}");
                 }
                 (Some(rec), OutputFormat::Json) => {

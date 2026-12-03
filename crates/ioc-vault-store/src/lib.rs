@@ -469,7 +469,10 @@ impl IocStore {
     /// fetched (without SQL `LIMIT`/`OFFSET`) and post-filtered in Rust, with
     /// `limit`/`offset` applied afterwards.
     pub async fn search(&self, q: &SearchQuery) -> Result<Vec<IocRecord>> {
-        let post_filter = matches!(q.value_match, ValueMatcher::Regex(_) | ValueMatcher::Cidr(_));
+        let post_filter = matches!(
+            q.value_match,
+            ValueMatcher::Regex(_) | ValueMatcher::Cidr(_)
+        );
 
         let mut qb: QueryBuilder<Sqlite> = QueryBuilder::new("SELECT iocs.id FROM iocs WHERE 1=1");
 
@@ -629,8 +632,9 @@ impl IocStore {
     ///
     /// Returns the number of rows updated.
     pub async fn apply_decay(&self, model: &DecayModel) -> Result<usize> {
-        let rows =
-            sqlx::query("SELECT id, ioc_type, last_seen FROM iocs").fetch_all(&self.pool).await?;
+        let rows = sqlx::query("SELECT id, ioc_type, last_seen FROM iocs")
+            .fetch_all(&self.pool)
+            .await?;
         let now = Utc::now();
         let mut tx = self.pool.begin().await?;
         let mut updated = 0usize;
@@ -682,14 +686,19 @@ fn post_filter_records(records: Vec<IocRecord>, matcher: &ValueMatcher) -> Resul
         ValueMatcher::Regex(pattern) => {
             let re = regex::Regex::new(pattern)
                 .map_err(|e| StoreError::Integrity(format!("invalid regex: {e}")))?;
-            Ok(records.into_iter().filter(|r| re.is_match(&r.value)).collect())
+            Ok(records
+                .into_iter()
+                .filter(|r| re.is_match(&r.value))
+                .collect())
         }
         ValueMatcher::Cidr(net) => Ok(records
             .into_iter()
             .filter(|r| match r.ioc_type {
-                IocType::Ipv4 | IocType::Ipv6 => {
-                    r.value.parse::<IpAddr>().map(|ip| net.contains(&ip)).unwrap_or(false)
-                }
+                IocType::Ipv4 | IocType::Ipv6 => r
+                    .value
+                    .parse::<IpAddr>()
+                    .map(|ip| net.contains(&ip))
+                    .unwrap_or(false),
                 _ => false,
             })
             .collect()),
@@ -964,12 +973,20 @@ mod tests {
             Some((None, None))
         );
         store
-            .update_source_cache("threatfox", Some("etag-1"), Some("Mon, 01 Jan 2024 00:00:00 GMT"))
+            .update_source_cache(
+                "threatfox",
+                Some("etag-1"),
+                Some("Mon, 01 Jan 2024 00:00:00 GMT"),
+            )
             .await
             .unwrap();
         let cache = store.get_source_cache("threatfox").await.unwrap().unwrap();
         assert_eq!(cache.0.as_deref(), Some("etag-1"));
-        assert!(store.list_sources().await.unwrap()[0].last_fetched_at.is_some());
+        assert!(
+            store.list_sources().await.unwrap()[0]
+                .last_fetched_at
+                .is_some()
+        );
         assert!(store.get_source_cache("missing").await.unwrap().is_none());
     }
 
@@ -1028,8 +1045,14 @@ mod tests {
     #[tokio::test]
     async fn search_filters_by_source() {
         let store = store().await;
-        store.upsert(RawIoc::new("a.example.com", IocType::Domain), "alpha").await.unwrap();
-        store.upsert(RawIoc::new("b.example.com", IocType::Domain), "beta").await.unwrap();
+        store
+            .upsert(RawIoc::new("a.example.com", IocType::Domain), "alpha")
+            .await
+            .unwrap();
+        store
+            .upsert(RawIoc::new("b.example.com", IocType::Domain), "beta")
+            .await
+            .unwrap();
 
         let q = SearchQuery::builder().source("alpha").build();
         let res = store.search(&q).await.unwrap();
@@ -1043,7 +1066,10 @@ mod tests {
         let mut tagged = RawIoc::new("c.example.com", IocType::Domain);
         tagged.tags = vec!["phishing".into()];
         store.upsert(tagged, "feed").await.unwrap();
-        store.upsert(RawIoc::new("d.example.com", IocType::Domain), "feed").await.unwrap();
+        store
+            .upsert(RawIoc::new("d.example.com", IocType::Domain), "feed")
+            .await
+            .unwrap();
 
         let q = SearchQuery::builder().tag("phishing").build();
         let res = store.search(&q).await.unwrap();
@@ -1054,24 +1080,39 @@ mod tests {
     #[tokio::test]
     async fn search_cidr_match() {
         let store = store().await;
-        store.upsert(RawIoc::new("192.0.2.5", IocType::Ipv4), "feed").await.unwrap();
+        store
+            .upsert(RawIoc::new("192.0.2.5", IocType::Ipv4), "feed")
+            .await
+            .unwrap();
 
         let inside: ipnet::IpNet = "192.0.2.0/24".parse().unwrap();
-        let q = SearchQuery::builder().ioc_type(IocType::Ipv4).cidr(inside).build();
+        let q = SearchQuery::builder()
+            .ioc_type(IocType::Ipv4)
+            .cidr(inside)
+            .build();
         let res = store.search(&q).await.unwrap();
         assert_eq!(res.len(), 1);
         assert_eq!(res[0].value, "192.0.2.5");
 
         let outside: ipnet::IpNet = "198.51.100.0/24".parse().unwrap();
-        let q = SearchQuery::builder().ioc_type(IocType::Ipv4).cidr(outside).build();
+        let q = SearchQuery::builder()
+            .ioc_type(IocType::Ipv4)
+            .cidr(outside)
+            .build();
         assert!(store.search(&q).await.unwrap().is_empty());
     }
 
     #[tokio::test]
     async fn search_regex_match() {
         let store = store().await;
-        store.upsert(RawIoc::new("malware.example.com", IocType::Domain), "feed").await.unwrap();
-        store.upsert(RawIoc::new("good.example.org", IocType::Domain), "feed").await.unwrap();
+        store
+            .upsert(RawIoc::new("malware.example.com", IocType::Domain), "feed")
+            .await
+            .unwrap();
+        store
+            .upsert(RawIoc::new("good.example.org", IocType::Domain), "feed")
+            .await
+            .unwrap();
 
         let q = SearchQuery::builder()
             .value_match(ValueMatcher::Regex(r"^malware\.".into()))
@@ -1087,7 +1128,10 @@ mod tests {
         let mut c2 = RawIoc::new("203.0.113.20", IocType::Ipv4);
         c2.threat_type = Some("botnet-c2".into());
         store.upsert(c2, "feed").await.unwrap();
-        store.upsert(RawIoc::new("203.0.113.21", IocType::Ipv4), "feed").await.unwrap();
+        store
+            .upsert(RawIoc::new("203.0.113.21", IocType::Ipv4), "feed")
+            .await
+            .unwrap();
 
         // Quote the phrase so FTS5 treats the hyphen literally (not as NOT).
         let q = SearchQuery::builder().fts("\"botnet-c2\"").build();

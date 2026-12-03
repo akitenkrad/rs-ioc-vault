@@ -9,12 +9,12 @@ use std::path::PathBuf;
 
 use chrono::{DateTime, Duration, Utc};
 use futures::StreamExt;
-use ioc_vault_collect::{Collector, CollectionContext};
+use ioc_vault_collect::{CollectionContext, Collector};
 use ioc_vault_store::IocStore;
 
 // Re-exports for downstream consumers (includes `RawIoc`, `IocRecord`, ...).
-pub use ioc_vault_core::*;
 pub use ioc_vault_collect::{Collector as CollectorTrait, FeedType, SourceMetadata};
+pub use ioc_vault_core::*;
 pub use ioc_vault_export::ExportFormat;
 pub use ioc_vault_store::{IocStore as Store, SourceInfo};
 
@@ -135,16 +135,14 @@ impl IocVaultBuilder {
         let store = if self.in_memory {
             IocStore::open_in_memory().await?
         } else {
-            let path = self
-                .db_path
-                .ok_or_else(|| anyhow::anyhow!("no database path set (call .database or .in_memory)"))?;
+            let path = self.db_path.ok_or_else(|| {
+                anyhow::anyhow!("no database path set (call .database or .in_memory)")
+            })?;
             IocStore::open(path).await?
         };
         store.migrate().await?;
 
-        let http = reqwest::Client::builder()
-            .user_agent(USER_AGENT)
-            .build()?;
+        let http = reqwest::Client::builder().user_agent(USER_AGENT).build()?;
 
         let mut collectors = HashMap::new();
         for c in self.collectors {
@@ -156,11 +154,21 @@ impl IocVaultBuilder {
         for c in collectors.values() {
             let m = c.metadata();
             store
-                .register_source(m.name, m.url, m.feed_type.as_str(), m.default_confidence, m.default_tlp)
+                .register_source(
+                    m.name,
+                    m.url,
+                    m.feed_type.as_str(),
+                    m.default_confidence,
+                    m.default_tlp,
+                )
                 .await?;
         }
 
-        Ok(IocVault { store, collectors, http })
+        Ok(IocVault {
+            store,
+            collectors,
+            http,
+        })
     }
 }
 
@@ -233,7 +241,15 @@ impl IocVault {
                 let finished = Utc::now();
                 let _ = self
                     .store
-                    .record_run(name, started, finished, "failed", 0, 0, Some(&e.to_string()))
+                    .record_run(
+                        name,
+                        started,
+                        finished,
+                        "failed",
+                        0,
+                        0,
+                        Some(&e.to_string()),
+                    )
                     .await;
                 Err(e)
             }
@@ -247,7 +263,11 @@ impl IocVault {
         opts: &UpdateOptions,
     ) -> anyhow::Result<SourceReport> {
         let started = Utc::now();
-        let cache = self.store.get_source_cache(name).await?.unwrap_or((None, None));
+        let cache = self
+            .store
+            .get_source_cache(name)
+            .await?
+            .unwrap_or((None, None));
         let ctx = CollectionContext {
             since: opts.since,
             etag: cache.0.as_deref(),
@@ -277,11 +297,23 @@ impl IocVault {
 
         let stats = self.store.bulk_upsert(raws, name).await?;
         self.store
-            .update_source_cache(name, result.new_etag.as_deref(), result.new_last_modified.as_deref())
+            .update_source_cache(
+                name,
+                result.new_etag.as_deref(),
+                result.new_last_modified.as_deref(),
+            )
             .await?;
         let finished = Utc::now();
         self.store
-            .record_run(name, started, finished, "success", stats.added, stats.updated, None)
+            .record_run(
+                name,
+                started,
+                finished,
+                "success",
+                stats.added,
+                stats.updated,
+                None,
+            )
             .await?;
 
         Ok(SourceReport {
@@ -322,9 +354,7 @@ impl IocVault {
         let finished = Utc::now();
         match res {
             Ok(count) => {
-                self.store
-                    .update_source_cache(name, None, None)
-                    .await?;
+                self.store.update_source_cache(name, None, None).await?;
                 self.store
                     .record_run(name, started, finished, "success", count, 0, None)
                     .await?;
@@ -338,7 +368,15 @@ impl IocVault {
             Err(e) => {
                 let _ = self
                     .store
-                    .record_run(name, started, finished, "failed", 0, 0, Some(&e.to_string()))
+                    .record_run(
+                        name,
+                        started,
+                        finished,
+                        "failed",
+                        0,
+                        0,
+                        Some(&e.to_string()),
+                    )
                     .await;
                 Err(e)
             }
@@ -392,16 +430,17 @@ mod tests {
             }
         }
 
-        async fn collect(
-            &self,
-            _ctx: CollectionContext<'_>,
-        ) -> anyhow::Result<CollectionResult> {
+        async fn collect(&self, _ctx: CollectionContext<'_>) -> anyhow::Result<CollectionResult> {
             let items = vec![
                 RawIoc::new("203.0.113.7", IocType::Ipv4),
                 RawIoc::new("evil.example.com", IocType::Domain),
             ];
             let stream = futures::stream::iter(items).map(Ok).boxed();
-            Ok(CollectionResult::from_stream(stream, Some("etag-x".into()), None))
+            Ok(CollectionResult::from_stream(
+                stream,
+                Some("etag-x".into()),
+                None,
+            ))
         }
     }
 
@@ -414,7 +453,10 @@ mod tests {
             .await
             .unwrap();
 
-        let report = vault.update_source("fake", &UpdateOptions::default()).await.unwrap();
+        let report = vault
+            .update_source("fake", &UpdateOptions::default())
+            .await
+            .unwrap();
         assert_eq!(report.added, 2);
         assert!(!report.skipped);
 
@@ -423,7 +465,12 @@ mod tests {
         assert_eq!(found.unwrap().ioc_type, IocType::Ipv4);
 
         // Cache validator was persisted.
-        let cache = vault.store().get_source_cache("fake").await.unwrap().unwrap();
+        let cache = vault
+            .store()
+            .get_source_cache("fake")
+            .await
+            .unwrap()
+            .unwrap();
         assert_eq!(cache.0.as_deref(), Some("etag-x"));
     }
 

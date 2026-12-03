@@ -379,7 +379,12 @@ mod tests {
                 .unwrap()
                 .contains("203.0.113.7")
         );
-        assert!(objects[0]["pattern"].as_str().unwrap().contains("ipv4-addr"));
+        assert!(
+            objects[0]["pattern"]
+                .as_str()
+                .unwrap()
+                .contains("ipv4-addr")
+        );
         assert!(objects[2]["pattern"].as_str().unwrap().contains("MD5"));
     }
 
@@ -404,7 +409,10 @@ mod tests {
         let mut buf = Vec::new();
         write(ExportFormat::Csv, &recs, &mut buf).unwrap();
         assert!(!buf.is_empty());
-        assert_eq!(ExportFormat::from_str("stix2.1").unwrap(), ExportFormat::Stix);
+        assert_eq!(
+            ExportFormat::from_str("stix2.1").unwrap(),
+            ExportFormat::Stix
+        );
         assert_eq!(ExportFormat::from_str("MISP").unwrap(), ExportFormat::Misp);
         assert!(ExportFormat::from_str("xml").is_err());
     }

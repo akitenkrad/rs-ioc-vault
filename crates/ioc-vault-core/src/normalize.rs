@@ -132,7 +132,10 @@ mod tests {
 
     #[test]
     fn ipv4_strips_leading_zeros() {
-        assert_eq!(normalize(IocType::Ipv4, "192.168.001.001").unwrap(), "192.168.1.1");
+        assert_eq!(
+            normalize(IocType::Ipv4, "192.168.001.001").unwrap(),
+            "192.168.1.1"
+        );
     }
 
     #[test]
@@ -145,12 +148,18 @@ mod tests {
 
     #[test]
     fn domain_lowercased_and_trailing_dot_removed() {
-        assert_eq!(normalize(IocType::Domain, "Evil.Example.COM.").unwrap(), "evil.example.com");
+        assert_eq!(
+            normalize(IocType::Domain, "Evil.Example.COM.").unwrap(),
+            "evil.example.com"
+        );
     }
 
     #[test]
     fn domain_punycode() {
-        assert_eq!(normalize(IocType::Domain, "müller.example").unwrap(), "xn--mller-kva.example");
+        assert_eq!(
+            normalize(IocType::Domain, "müller.example").unwrap(),
+            "xn--mller-kva.example"
+        );
     }
 
     #[test]

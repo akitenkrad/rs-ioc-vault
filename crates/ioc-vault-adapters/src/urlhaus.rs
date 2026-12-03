@@ -2,9 +2,7 @@
 
 use async_trait::async_trait;
 use futures::StreamExt;
-use ioc_vault_collect::{
-    Collector, CollectionContext, CollectionResult, FeedType, SourceMetadata,
-};
+use ioc_vault_collect::{CollectionContext, CollectionResult, Collector, FeedType, SourceMetadata};
 use ioc_vault_core::{IocType, RawIoc, Tlp};
 
 const FEED_URL: &str = "https://urlhaus.abuse.ch/downloads/csv_recent/";
@@ -60,7 +58,11 @@ impl Collector for UrlhausCollector {
         let body = resp.text().await?;
         let items: Vec<RawIoc> = parse_urlhaus_csv(&body);
         let stream = futures::stream::iter(items).map(Ok).boxed();
-        Ok(CollectionResult::from_stream(stream, new_etag, new_last_modified))
+        Ok(CollectionResult::from_stream(
+            stream,
+            new_etag,
+            new_last_modified,
+        ))
     }
 }
 

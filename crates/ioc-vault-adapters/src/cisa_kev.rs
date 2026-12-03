@@ -7,9 +7,7 @@
 //! upserts each [`KevEntry`] into the `cves` table directly.
 
 use async_trait::async_trait;
-use ioc_vault_collect::{
-    Collector, CollectionContext, CollectionResult, FeedType, SourceMetadata,
-};
+use ioc_vault_collect::{CollectionContext, CollectionResult, Collector, FeedType, SourceMetadata};
 use ioc_vault_core::Tlp;
 use serde::Deserialize;
 

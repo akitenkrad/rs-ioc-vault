@@ -83,7 +83,10 @@ pub fn defang_auto(value: &str) -> String {
     let mut out = value.replace("://", SCHEME_SEP);
     // Longest scheme first: `https` must win over its `http` prefix.
     for (live, safe) in SCHEME_MAP {
-        out = out.replace(&format!("{live}{SCHEME_SEP}"), &format!("{safe}{SCHEME_SEP}"));
+        out = out.replace(
+            &format!("{live}{SCHEME_SEP}"),
+            &format!("{safe}{SCHEME_SEP}"),
+        );
     }
     out = out.replace('@', AT);
     neutralize_inner_dots(&out)
@@ -151,7 +154,11 @@ fn defang_url(value: &str) -> String {
     let rewritten = match value.find("://") {
         Some(idx) => {
             let (scheme, rest) = value.split_at(idx);
-            format!("{}{SCHEME_SEP}{}", defang_scheme(scheme), &rest["://".len()..])
+            format!(
+                "{}{SCHEME_SEP}{}",
+                defang_scheme(scheme),
+                &rest["://".len()..]
+            )
         }
         None => value.to_string(),
     };
@@ -226,7 +233,10 @@ mod tests {
 
     #[test]
     fn domain_dots_are_neutralized() {
-        assert_eq!(defang(IocType::Domain, "evil.example.com"), "evil[.]example[.]com");
+        assert_eq!(
+            defang(IocType::Domain, "evil.example.com"),
+            "evil[.]example[.]com"
+        );
     }
 
     #[test]
@@ -255,7 +265,10 @@ mod tests {
         let hash = "a".repeat(64);
         assert_eq!(defang(IocType::Sha256, &hash), hash);
         assert_eq!(defang(IocType::Asn, "15169"), "15169");
-        assert_eq!(defang(IocType::FilePath, r"C:\Temp\evil.exe"), r"C:\Temp\evil.exe");
+        assert_eq!(
+            defang(IocType::FilePath, r"C:\Temp\evil.exe"),
+            r"C:\Temp\evil.exe"
+        );
     }
 
     #[test]
@@ -285,7 +298,10 @@ mod tests {
             (IocType::EmailAddress, "x@y.z"),
         ];
         for (t, v) in cases {
-            assert!(is_defanged(&defang(t, v)), "type {t} value {v} not defanged");
+            assert!(
+                is_defanged(&defang(t, v)),
+                "type {t} value {v} not defanged"
+            );
         }
     }
 

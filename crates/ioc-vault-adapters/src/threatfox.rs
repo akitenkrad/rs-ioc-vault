@@ -2,9 +2,7 @@
 
 use async_trait::async_trait;
 use futures::StreamExt;
-use ioc_vault_collect::{
-    Collector, CollectionContext, CollectionResult, FeedType, SourceMetadata,
-};
+use ioc_vault_collect::{CollectionContext, CollectionResult, Collector, FeedType, SourceMetadata};
 use ioc_vault_core::{IocType, RawIoc, Tlp};
 use serde::Deserialize;
 
@@ -98,9 +96,7 @@ impl Collector for ThreatFoxCollector {
             .send()
             .await?;
         let status = resp.status();
-        if status == reqwest::StatusCode::UNAUTHORIZED
-            || status == reqwest::StatusCode::FORBIDDEN
-        {
+        if status == reqwest::StatusCode::UNAUTHORIZED || status == reqwest::StatusCode::FORBIDDEN {
             anyhow::bail!(
                 "ThreatFox rejected the Auth-Key ({status}); check that THREATFOX_AUTH_KEY \
                  (or config.toml threatfox.auth_key) is a valid abuse.ch Auth-Key \
@@ -128,7 +124,12 @@ pub fn parse_threatfox_json(body: &[u8]) -> anyhow::Result<Vec<RawIoc>> {
     for entry in resp.data {
         let (value, ioc_type) = match entry.ioc_type.as_str() {
             "ip:port" => {
-                let ip = entry.ioc.split(':').next().unwrap_or(&entry.ioc).to_string();
+                let ip = entry
+                    .ioc
+                    .split(':')
+                    .next()
+                    .unwrap_or(&entry.ioc)
+                    .to_string();
                 (ip, IocType::Ipv4)
             }
             "domain" => (entry.ioc.clone(), IocType::Domain),
